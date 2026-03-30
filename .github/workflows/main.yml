@@ -3,7 +3,6 @@ name: Deploy to EC2
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 jobs:
   deploy:
@@ -13,22 +12,25 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v3
 
-      - name: Prepare SSH Key for Linux
+      - name: Prepare SSH Key
         run: |
-          # Remove Windows CR characters and save to a file
-          echo "${{ secrets.EC2_SSH_KEY }}" | tr -d '\r' > key.pem
-          chmod 600 key.pem
+          mkdir -p ~/.ssh
+          # Remove Windows CR (\r) characters
+          echo "${{ secrets.EC2_SSH_KEY }}" | tr -d '\r' > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Test SSH Connection
+        run: |
+          ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no ubuntu@${{ secrets.EC2_HOST }} "echo 'SSH connection successful!'"
 
       - name: Deploy nginx to EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key_path: key.pem      # Use the cleaned key file
-          port: 22
+          username: ubuntu
+          key_path: ~/.ssh/id_rsa
           script: |
-            sudo apt-get install -y -q nginx
-
+            sudo apt-get install -y nginx
             sudo tee /var/www/html/index.html > /dev/null <<'EOF'
             <!DOCTYPE html>
             <html>
@@ -39,6 +41,5 @@ jobs:
               </body>
             </html>
             EOF
-
             sudo systemctl enable nginx
             sudo systemctl start nginx
