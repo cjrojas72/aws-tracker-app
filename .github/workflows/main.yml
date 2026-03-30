@@ -10,12 +10,22 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Prepare SSH Key for Linux
+        run: |
+          # Remove Windows CR characters and save to a file
+          echo "${{ secrets.EC2_SSH_KEY }}" | tr -d '\r' > key.pem
+          chmod 600 key.pem
+
       - name: Deploy nginx to EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
+          key_path: key.pem      # Use the cleaned key file
+          port: 22
           script: |
             sudo apt-get install -y -q nginx
 
